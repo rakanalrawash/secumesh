@@ -17,6 +17,25 @@ const h = (tag, attrs, ...kids) => {
   return el;
 };
 
+function shieldSvg() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '24');
+  svg.setAttribute('height', '24');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const p1 = document.createElementNS(ns, 'path');
+  p1.setAttribute('d', 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z');
+  const p2 = document.createElementNS(ns, 'path');
+  p2.setAttribute('d', 'M9 12l2 2 4-4');
+  svg.append(p1, p2);
+  return svg;
+}
+
 function safeUrl(raw) {
   try {
     const parsed = new URL(String(raw || '').trim());
@@ -42,14 +61,15 @@ const fmt = (ms) => new Date(ms).toLocaleString();
 
 function authView(mode = 'login') {
   const err = h('div', { class: 'err', hidden: true, role: 'alert' });
-  const email = h('input', { type: 'email', id: 'email', autocomplete: 'email', required: true });
+  const email = h('input', { type: 'email', id: 'email', placeholder: 'analyst@domain.com', autocomplete: 'email', required: true });
   const pw = h('input', {
     type: 'password',
     id: 'pw',
+    placeholder: mode === 'login' ? 'Enter your password' : 'Minimum 10 characters',
     autocomplete: mode === 'login' ? 'current-password' : 'new-password',
     required: true,
   });
-  const btn = h('button', { type: 'submit' }, mode === 'login' ? 'Sign in' : 'Create account');
+  const btn = h('button', { type: 'submit', class: 'btn-block' }, mode === 'login' ? 'Sign In to Console' : 'Create Security Account');
 
   const form = h('form', {
     onsubmit: async (e) => {
@@ -69,27 +89,30 @@ function authView(mode = 'login') {
       }
     },
   },
-    h('label', { for: 'email' }, 'Email'),
-    email,
-    h('label', { for: 'pw' }, mode === 'login' ? 'Password' : 'Password (at least 10 characters)'),
-    pw,
-    h('div', { style: 'margin-top:18px' }, btn),
+    h('label', { for: 'email' }, 'Email Address'),
+    h('div', { class: 'input-wrap' }, email),
+    h('label', { for: 'pw' }, mode === 'login' ? 'Password' : 'Password (10+ characters)'),
+    h('div', { class: 'input-wrap' }, pw),
+    h('div', { style: 'margin-top:22px' }, btn),
     err
   );
 
   $app.replaceChildren(
-    h('div', { class: 'auth-card' },
+    h('div', { class: 'auth-container' },
       h('div', { class: 'card' },
-        h('h1', {}, 'Check a website against the OWASP Top 10:2025'),
-        h('p', { class: 'sub' }, mode === 'login' ? 'Sign in to run scans.' : 'Create an account to run scans.'),
+        h('div', { class: 'auth-header' },
+          h('div', { class: 'auth-logo', 'aria-hidden': 'true' }, shieldSvg()),
+          h('h1', {}, mode === 'login' ? 'SecuMesh Console' : 'Create Account'),
+          h('p', { class: 'sub' }, 'Automated OWASP Top 10:2025 web security diagnostics.')
+        ),
         form,
-        h('p', { class: 'sub', style: 'margin-top:18px;margin-bottom:0' },
-          mode === 'login' ? 'New here? ' : 'Already have an account? ',
+        h('div', { class: 'auth-switch' },
+          mode === 'login' ? 'Need an account? ' : 'Already have an account? ',
           h('button', {
             class: 'row-link',
             type: 'button',
             onclick: () => authView(mode === 'login' ? 'register' : 'login'),
-          }, mode === 'login' ? 'Create an account' : 'Sign in'))
+          }, mode === 'login' ? 'Register now' : 'Sign in'))
       )
     )
   );
@@ -104,44 +127,61 @@ function resultView(r) {
   const findings = Array.isArray(r.findings) ? r.findings : [];
 
   return h('div', { class: 'card' },
-    h('div', { class: 'score-header' },
-      h('div', { class: 'score' },
-        h('span', { class: 'n', style: 'color:' + color }, String(score)),
+    h('div', { class: 'report-header' },
+      h('div', { class: 'score-cluster' },
+        h('div', { class: 'score-ring', style: 'color:' + color },
+          h('span', { class: 'n' }, String(score)),
+          h('span', { class: 'of' }, '/ 100')
+        ),
         h('div', {},
-          h('h2', { style: 'margin:0;padding:0;border:0' }, 'Security score out of 100'),
-          h('small', {}, String(r.target || '') + ' · ' + ((Number(r.durationMs) || 0) / 1000).toFixed(1) + 's')
+          h('h2', {}, 'Security Assessment Report'),
+          h('div', { class: 'target-url' }, String(r.target || ''))
         )
       ),
-      h('span', { class: 'status-tag' }, r.httpStatus ? 'HTTP ' + String(r.httpStatus) : 'Completed')
+      h('div', { class: 'report-badges' },
+        r.httpStatus ? h('span', { class: 'stat-chip' }, 'HTTP ' + String(r.httpStatus)) : null,
+        h('span', { class: 'stat-chip' }, ((Number(r.durationMs) || 0) / 1000).toFixed(1) + 's scan'),
+        h('span', { class: 'stat-chip' }, findings.length + ' findings')
+      )
     ),
     h('div', { class: 'mesh', role: 'list' },
       categories.map((c) => {
         const st = ['pass', 'warn', 'fail', 'manual'].includes(c.status) ? c.status : 'manual';
         return h('div', { class: 'tile ' + st, role: 'listitem', title: c.name },
-          h('b', {}, c.id),
-          h('span', { class: 't-label' }, (label[st] || st) + (c.count ? ' (' + c.count + ')' : '')),
-          h('span', { class: 't-sub' }, c.name)
+          h('div', { class: 'tile-top' },
+            h('b', {}, c.id),
+            h('span', { class: 'tile-pill' }, (label[st] || st) + (c.count ? ' · ' + c.count : ''))
+          ),
+          h('span', { class: 'tile-name' }, c.name)
         );
       })
     ),
-    h('p', { class: 'sub' }, 'A09 (logging and alerting) cannot be tested from outside and needs a manual review.'),
+    h('div', { class: 'note-line' }, 'Note: A09 (Security Logging and Alerting) cannot be verified externally and requires internal review.'),
     findings.length
-      ? findings.map((f) => {
-          const sev = ['high', 'medium', 'low', 'info'].includes(f.sev) ? f.sev : 'info';
-          const catName = (categories.find((c) => c.id === f.cat) || {}).name || '';
-          return h('div', { class: 'f ' + sev },
-            h('div', { class: 'meta' }, [f.cat, catName, sevText[sev]].filter(Boolean).join(' · ')),
-            h('h3', {}, f.title),
-            h('p', {}, f.detail)
-          );
-        })
-      : h('div', { class: 'ok-box' }, 'No findings. Nice.')
+      ? h('div', { class: 'findings-list' },
+          findings.map((f) => {
+            const sev = ['high', 'medium', 'low', 'info'].includes(f.sev) ? f.sev : 'info';
+            const catName = (categories.find((c) => c.id === f.cat) || {}).name || '';
+            return h('div', { class: 'f ' + sev },
+              h('div', { class: 'f-head' },
+                h('span', { class: 'meta' }, [f.cat, catName].filter(Boolean).join(' · ')),
+                h('span', { class: 'sev-tag' }, sevText[sev])
+              ),
+              h('h3', {}, f.title),
+              h('p', {}, f.detail)
+            );
+          })
+        )
+      : h('div', { class: 'clean-state' }, 'No vulnerabilities or misconfigurations detected in automated checks.')
   );
 }
 
 function main() {
   $who.replaceChildren(
-    h('span', {}, me.email),
+    h('div', { class: 'user-pill' },
+      h('span', { class: 'user-dot', 'aria-hidden': 'true' }),
+      h('span', {}, me.email)
+    ),
     h('span', { class: 'badge ' + (me.role === 'admin' ? 'admin' : 'user') }, me.role === 'admin' ? 'Security Admin' : 'User'),
     h('button', {
       class: 'ghost',
@@ -155,14 +195,14 @@ function main() {
   );
 
   const tabs = [
-    ['scan', 'New scan', scanTab],
-    ['history', 'My scans', () => historyTab(false)],
+    ['scan', 'New Scan', scanTab],
+    ['history', 'My Scans', () => historyTab(false)],
   ];
   if (me.role === 'admin') {
     tabs.push(
-      ['all', 'All scans', () => historyTab(true)],
+      ['all', 'All Scans', () => historyTab(true)],
       ['users', 'Users', usersTab],
-      ['audit', 'Audit log', auditTab]
+      ['audit', 'Audit Log', auditTab]
     );
   }
 
@@ -176,7 +216,19 @@ function main() {
     bar.append(h('button', { type: 'button', role: 'tab', 'data-id': id, onclick: () => open(id) }, name));
   });
 
-  $app.replaceChildren(bar, body);
+  const hero = h('section', { class: 'hero-banner' },
+    h('div', {},
+      h('div', { class: 'hero-kicker' }, 'Active Security Analysis'),
+      h('h1', {}, 'Web Application Vulnerability Scanner'),
+      h('p', {}, 'Inspect HTTP headers, TLS posture, cookies, CORS, and exposure surfaces mapped directly to OWASP Top 10:2025.')
+    ),
+    h('div', { class: 'hero-metrics' },
+      h('div', { class: 'metric-box' }, h('span', {}, 'Standard'), h('strong', {}, 'OWASP 2025')),
+      h('div', { class: 'metric-box' }, h('span', {}, 'Coverage'), h('strong', {}, '10 Domains'))
+    )
+  );
+
+  $app.replaceChildren(hero, h('div', { class: 'nav-shell' }, bar), body);
   open('scan');
 }
 
@@ -185,7 +237,7 @@ function scanTab(body) {
   const ok = h('input', { type: 'checkbox', id: 'ok' });
   const err = h('div', { class: 'err', hidden: true, role: 'alert' });
   const out = h('div');
-  const btn = h('button', { type: 'submit' }, 'Start scan');
+  const btn = h('button', { type: 'submit' }, 'Launch Security Scan');
 
   const form = h('form', {
     onsubmit: async (e) => {
@@ -199,7 +251,7 @@ function scanTab(body) {
         return;
       }
       btn.disabled = true;
-      btn.textContent = 'Scanning… up to a minute';
+      btn.textContent = 'Scanning target… please wait';
       try {
         const res = await api('/scan', 'POST', { url: normalized, authorized: ok.checked });
         out.replaceChildren(resultView(res));
@@ -208,15 +260,15 @@ function scanTab(body) {
         err.hidden = false;
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Start scan';
+        btn.textContent = 'Launch Security Scan';
       }
     },
   },
-    h('label', { for: 'url' }, 'Website address'),
+    h('label', { for: 'url' }, 'Target Website URL'),
     url,
     h('label', { class: 'check', for: 'ok' },
       ok,
-      h('span', {}, 'I own this website or have written permission to test it.')
+      h('span', {}, 'I confirm that I own this target or hold explicit written authorization to perform security testing.')
     ),
     btn,
     err
@@ -224,18 +276,27 @@ function scanTab(body) {
 
   body.replaceChildren(
     h('div', { class: 'card' },
-      h('h2', {}, 'Scan a website'),
-      h('p', { class: 'sub' }, 'Runs passive checks and a few safe probes mapped to OWASP Top 10:2025.'),
+      h('div', { class: 'card-head' },
+        h('div', {},
+          h('h2', {}, 'Target Configuration'),
+          h('p', { class: 'sub' }, 'Runs non-intrusive passive checks and safe security probes.')
+        )
+      ),
       form
     ),
     out
   );
 }
 
-function table(body, title, head, rows) {
+function table(body, title, subtitle, head, rows) {
   body.replaceChildren(
     h('div', { class: 'card' },
-      h('h2', {}, title),
+      h('div', { class: 'card-head' },
+        h('div', {},
+          h('h2', {}, title),
+          subtitle ? h('p', { class: 'sub' }, subtitle) : null
+        )
+      ),
       rows.length
         ? h('div', { class: 'scroll' },
             h('table', {},
@@ -243,9 +304,15 @@ function table(body, title, head, rows) {
               h('tbody', {}, rows)
             )
           )
-        : h('p', { class: 'sub', style: 'margin-bottom:0' }, 'Nothing here yet.')
+        : h('p', { class: 'sub' }, 'No records available yet.')
     )
   );
+}
+
+function scoreClass(s) {
+  const n = Number(s);
+  if (Number.isNaN(n)) return '';
+  return n >= 80 ? '' : n >= 50 ? ' mid' : ' low';
 }
 
 async function historyTab(all) {
@@ -257,7 +324,7 @@ async function historyTab(all) {
         class: 'row-link',
         type: 'button',
         onclick: async () => {
-          detail.replaceChildren(h('div', { class: 'card' }, h('p', { class: 'sub', style: 'margin:0' }, 'Loading scan…')));
+          detail.replaceChildren(h('div', { class: 'card' }, h('p', { class: 'sub' }, 'Loading assessment report…')));
           try {
             detail.replaceChildren(resultView(await api('/scans/' + encodeURIComponent(s.id))));
           } catch (x) {
@@ -265,11 +332,17 @@ async function historyTab(all) {
           }
         },
       }, s.target)),
-      h('td', {}, String(s.score ?? '')),
+      h('td', {}, h('span', { class: 'score-pill' + scoreClass(s.score) }, String(s.score ?? '-') + ' / 100')),
       all ? h('td', {}, s.email) : null,
       h('td', {}, fmt(s.created))
     ));
-    table($app.lastChild, all ? 'All scans' : 'My scans', ['Target', 'Score', all ? 'User' : null, 'Date'].filter(Boolean), rows);
+    table(
+      $app.lastChild,
+      all ? 'Organization Scan History' : 'My Scan History',
+      'Select any scanned target below to inspect its full OWASP breakdown.',
+      ['Target', 'Score', all ? 'Analyst' : null, 'Timestamp'].filter(Boolean),
+      rows
+    );
     $app.lastChild.append(detail);
   } catch (x) {
     $app.lastChild.replaceChildren(h('div', { class: 'err' }, x.message));
@@ -279,8 +352,16 @@ async function historyTab(all) {
 async function usersTab(body) {
   try {
     const u = await api('/admin/users');
-    table(body, 'Users', ['Email', 'Role', 'Created'],
-      u.map((x) => h('tr', {}, h('td', {}, x.email), h('td', {}, x.role), h('td', {}, fmt(x.created))))
+    table(
+      body,
+      'Registered Accounts',
+      'Active analysts and security administrators with access to SecuMesh.',
+      ['Email', 'Role', 'Created'],
+      u.map((x) => h('tr', {},
+        h('td', {}, x.email),
+        h('td', {}, h('span', { class: 'badge ' + (x.role === 'admin' ? 'admin' : 'user') }, x.role)),
+        h('td', {}, fmt(x.created))
+      ))
     );
   } catch (x) {
     body.replaceChildren(h('div', { class: 'err' }, x.message));
@@ -290,8 +371,17 @@ async function usersTab(body) {
 async function auditTab(body) {
   try {
     const a = await api('/admin/audit');
-    table(body, 'Audit log (latest 200)', ['When', 'User', 'Action', 'Detail'],
-      a.map((x) => h('tr', {}, h('td', {}, fmt(x.created)), h('td', {}, x.email || '-'), h('td', {}, x.action), h('td', {}, x.detail || '')))
+    table(
+      body,
+      'Security Audit Trail',
+      'Latest 200 authentication and scanning events recorded by the platform.',
+      ['Timestamp', 'User', 'Action', 'Detail'],
+      a.map((x) => h('tr', {},
+        h('td', {}, fmt(x.created)),
+        h('td', {}, x.email || '-'),
+        h('td', {}, h('span', { class: 'badge' }, x.action)),
+        h('td', {}, x.detail || '')
+      ))
     );
   } catch (x) {
     body.replaceChildren(h('div', { class: 'err' }, x.message));
