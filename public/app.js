@@ -78,7 +78,7 @@ function authView(mode = 'login') {
   );
 
   $app.replaceChildren(
-    h('div', { class: 'auth-wrap' },
+    h('div', { class: 'auth-card' },
       h('div', { class: 'card' },
         h('h1', {}, 'Check a website against the OWASP Top 10:2025'),
         h('p', { class: 'sub' }, mode === 'login' ? 'Sign in to run scans.' : 'Create an account to run scans.'),
@@ -104,23 +104,23 @@ function resultView(r) {
   const findings = Array.isArray(r.findings) ? r.findings : [];
 
   return h('div', { class: 'card' },
-    h('div', { class: 'score-top' },
+    h('div', { class: 'score-header' },
       h('div', { class: 'score' },
         h('span', { class: 'n', style: 'color:' + color }, String(score)),
         h('div', {},
-          h('h2', { style: 'margin:0' }, 'Security score out of 100'),
+          h('h2', { style: 'margin:0;padding:0;border:0' }, 'Security score out of 100'),
           h('small', {}, String(r.target || '') + ' · ' + ((Number(r.durationMs) || 0) / 1000).toFixed(1) + 's')
         )
       ),
-      h('span', { class: 'pill' }, r.httpStatus ? 'Status ' + String(r.httpStatus) : 'Scan Complete')
+      h('span', { class: 'status-tag' }, r.httpStatus ? 'HTTP ' + String(r.httpStatus) : 'Completed')
     ),
     h('div', { class: 'mesh', role: 'list' },
       categories.map((c) => {
         const st = ['pass', 'warn', 'fail', 'manual'].includes(c.status) ? c.status : 'manual';
         return h('div', { class: 'tile ' + st, role: 'listitem', title: c.name },
           h('b', {}, c.id),
-          h('span', { class: 't-name' }, c.name),
-          h('span', { class: 't-st' }, (label[st] || st) + (c.count ? ' (' + c.count + ')' : ''))
+          h('span', { class: 't-label' }, (label[st] || st) + (c.count ? ' (' + c.count + ')' : '')),
+          h('span', { class: 't-sub' }, c.name)
         );
       })
     ),
@@ -135,7 +135,7 @@ function resultView(r) {
             h('p', {}, f.detail)
           );
         })
-      : h('div', { class: 'empty-ok' }, 'No findings. Nice.')
+      : h('div', { class: 'ok-box' }, 'No findings. Nice.')
   );
 }
 
@@ -176,15 +176,7 @@ function main() {
     bar.append(h('button', { type: 'button', role: 'tab', 'data-id': id, onclick: () => open(id) }, name));
   });
 
-  const hero = h('div', { class: 'hero-strip' },
-    h('div', {},
-      h('h1', {}, 'SecuMesh Security Console'),
-      h('p', {}, 'Automated passive analysis and safe probes mapped to OWASP Top 10:2025.')
-    ),
-    h('span', { class: 'hero-chip' }, 'OWASP Top 10:2025')
-  );
-
-  $app.replaceChildren(hero, bar, body);
+  $app.replaceChildren(bar, body);
   open('scan');
 }
 
