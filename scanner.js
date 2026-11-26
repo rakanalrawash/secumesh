@@ -1,4 +1,7 @@
 'use strict';
+// Safety net: a bad response from a scanned site must never crash the whole server.
+process.on('uncaughtException', (e) => console.error('uncaught:', e));
+process.on('unhandledRejection', (e) => console.error('unhandled:', e));
 const dns = require('dns');
 const net = require('net');
 const http = require('http');
@@ -42,13 +45,19 @@ function once(u, { method = 'GET', headers = {}, maxBytes = 400000 } = {}) {
       path: u.pathname + u.search, method, lookup: safeLookup, timeout: 8000, rejectUnauthorized: false,
       headers: { 'user-agent': 'SecuMesh-Scanner/1.0 (authorized security testing)', accept: '*/*', ...headers },
     }, (res) => {
-      const chunks = []; let size = 0;
-      const finish = () => {
+      const chunks = []; let size = 0; let done = false;
+      let tlsInfo = null;
+      try { // read TLS details now, before the body is read (the socket can be gone later)
         const s = res.socket;
-        const tlsInfo = u.protocol === 'https:' && s.getPeerCertificate ? {
-          authorized: s.authorized, authError: s.authorizationError ? String(s.authorizationError) : null,
-          protocol: s.getProtocol && s.getProtocol(), validTo: (s.getPeerCertificate() || {}).valid_to,
-        } : null;
+        if (u.protocol === 'https:' && s && s.getPeerCertificate) {
+          tlsInfo = {
+            authorized: s.authorized, authError: s.authorizationError ? String(s.authorizationError) : null,
+            protocol: s.getProtocol && s.getProtocol(), validTo: (s.getPeerCertificate() || {}).valid_to,
+          };
+        }
+      } catch (e) { tlsInfo = null; }
+      const finish = () => {
+        if (done) return; done = true;
         resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8'), tls: tlsInfo });
       };
       res.on('data', (c) => { size += c.length; chunks.push(c); if (size > maxBytes) { res.destroy(); finish(); } });
