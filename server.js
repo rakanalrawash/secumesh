@@ -47,7 +47,11 @@ const selfSet = (req) => new Set([...configuredSelf, 'localhost', normHost(req.h
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use((req, res, next) => { res.setHeader('X-SecuMesh-Instance', '1'); next(); }); // lets the scanner recognise us even behind a CNAME
+app.use((req, res, next) => {
+  res.setHeader('X-SecuMesh-Instance', '1'); // lets the scanner recognise us even behind a CNAME
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  next();
+});
 const csp = helmet.contentSecurityPolicy.getDefaultDirectives();
 if (!PROD) delete csp['upgrade-insecure-requests'];
 app.use(helmet({ contentSecurityPolicy: { directives: csp }, crossOriginEmbedderPolicy: false }));
