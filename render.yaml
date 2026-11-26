@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: secumesh
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_SEED
+        sync: false   # you will type this in the Render dashboard (see README)

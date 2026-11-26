@@ -1,0 +1,44 @@
+:root{--bg:#f5f7f6;--card:#fff;--ink:#17232b;--mute:#5d6b73;--line:#d9e0e3;--acc:#0b6e7a;--acc-ink:#fff;--fail:#b3261e;--warn:#9a6700;--pass:#1b7a43;--man:#6b7280;
+--fail-bg:#fbe9e7;--warn-bg:#fff4d6;--pass-bg:#e3f4ea;--man-bg:#eceff1}
+@media(prefers-color-scheme:dark){:root{--bg:#10181c;--card:#172228;--ink:#e6edf0;--mute:#93a3ab;--line:#2a3a42;--acc:#4cc2d0;--acc-ink:#07242a;--fail:#ff8a80;--warn:#f0c15a;--pass:#6fd39b;--man:#9aa7ae;
+--fail-bg:#3a1f1d;--warn-bg:#35290c;--pass-bg:#16301f;--man-bg:#222d33}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+.brand{font-weight:700;font-size:20px;letter-spacing:.2px}
+#who{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+h1{font-size:26px;margin:8px 0 4px}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:0}
+p.sub{color:var(--mute);margin:0 0 14px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input[type=text],input[type=email],input[type=password],input[type=url]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:14px;font-weight:400}
+.check input{margin-top:4px}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:11px 18px;border:1px solid var(--acc);background:var(--acc);color:var(--acc-ink);font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line);padding:6px 12px;font-weight:500}
+button:disabled{opacity:.6;cursor:wait}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500}
+.tabs button[aria-selected=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.err{background:var(--fail-bg);color:var(--fail);padding:10px 12px;border-radius:8px;margin-top:12px;font-size:14px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}
+.badge.admin{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.mesh{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0}
+@media(min-width:640px){.mesh{grid-template-columns:repeat(10,1fr)}}
+.tile{border-radius:8px;padding:8px 6px;text-align:center;border:1px solid var(--line);background:var(--man-bg);color:var(--man)}
+.tile b{display:block;font-size:15px}.tile span{font-size:11px;line-height:1.2;display:block;margin-top:2px}
+.tile.pass{background:var(--pass-bg);color:var(--pass)}.tile.warn{background:var(--warn-bg);color:var(--warn)}.tile.fail{background:var(--fail-bg);color:var(--fail)}
+.score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.score .n{font-size:54px;font-weight:800;line-height:1}
+.score small{color:var(--mute)}
+.f{border-left:4px solid var(--line);padding:8px 12px;margin:8px 0;background:var(--bg);border-radius:0 8px 8px 0}
+.f.high{border-color:var(--fail)}.f.medium{border-color:var(--warn)}.f.low{border-color:var(--acc)}.f.info{border-color:var(--man)}
+.f .meta{font-size:12px;color:var(--mute);margin-bottom:2px}
+.f p{margin:2px 0 0;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.row-link{cursor:pointer;color:var(--acc);text-decoration:underline;background:none;border:0;padding:0;font:inherit;text-align:left;font-weight:500}
+.scroll{overflow-x:auto}
+@media(prefers-reduced-motion:no-preference){.tile{transition:transform .15s}.tile:hover{transform:translateY(-2px)}}
