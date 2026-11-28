@@ -86,9 +86,7 @@ const csp = {
 if (PROD) csp['upgrade-insecure-requests'] = [];
 app.use(helmet({ contentSecurityPolicy: { useDefaults: false, directives: csp }, hsts: { maxAge: 31536000, includeSubDomains: true } }));
 const FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#12202b"/><rect x="6" y="6" width="9" height="9" rx="2.5" fill="#4fc4af"/><rect x="17" y="6" width="9" height="9" rx="2.5" fill="#f0c15a"/><rect x="6" y="17" width="9" height="9" rx="2.5" fill="#8fa3b0"/><rect x="17" y="17" width="9" height="9" rx="2.5" fill="#4fc4af" fill-opacity=".5"/></svg>';
-const SECURITY_TXT = 'Contact: mailto:rakan@example.com\nExpires: 2027-11-28T23:59:59.000Z\nPreferred-Languages: en, ar\n';
 app.get('/favicon.svg', (req, res) => res.type('image/svg+xml').send(FAVICON));
-app.get(['/.well-known/security.txt', '/security.txt'], (req, res) => res.type('text/plain').send(SECURITY_TXT));
 app.get('/healthz', (req, res) => res.type('text').send('ok'));
 app.use(express.json({ limit: '10kb' }));
 
