@@ -17,14 +17,16 @@ const WEIGHT = { high: 18, medium: 8, low: 3, info: 0 };
 // ---------- SSRF protection: never connect to private/internal addresses ----------
 function isPrivate(ip) {
   if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
+    const [a, b, c] = ip.split('.').map(Number);
     return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224 ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113);
   }
   const l = ip.toLowerCase();
   if (l === '::1' || l === '::') return true;
   if (l.startsWith('::ffff:')) return l.includes('.') ? isPrivate(l.slice(7)) : true;
-  return /^(fc|fd|fe[89ab])/.test(l);
+  return /^(fc|fd|fe[89abcdf]|64:ff9b|2002:|2001:0?:|2001:db8)/.test(l);
 }
 function safeLookup(hostname, opts, cb) {
   dns.lookup(hostname, { all: true, verbatim: true }, (err, addrs) => {
@@ -35,8 +37,7 @@ function safeLookup(hostname, opts, cb) {
   });
 }
 
-let deadline = 0;
-function once(u, { method = 'GET', headers = {}, maxBytes = 400000 } = {}) {
+function once(u, { method = 'GET', headers = {}, maxBytes = 400000, deadline = 0 } = {}) {
   return new Promise((resolve, reject) => {
     if (Date.now() > deadline) return reject(new Error('SCAN_TIMEOUT'));
     const lib = u.protocol === 'https:' ? https : http;
@@ -78,7 +79,7 @@ function checkTarget(u, guard) {
 }
 async function request(u, guard, opts) {
   checkTarget(u, guard);
-  const r = await once(u, opts);
+  const r = await once(u, { ...opts, deadline: guard.deadline });
   guard.resp(r);
   r.url = u.href;
   return r;
@@ -96,7 +97,7 @@ async function follow(href, guard, opts) {
 // ---------- The scan ----------
 async function scan(target, guard) {
   const started = Date.now();
-  deadline = started + 60000;
+  guard.deadline = started + 60000;
   const findings = [];
   const add = (cat, sev, title, detail) => findings.push({ cat, sev, title, detail });
   const orig = new URL(target);
@@ -124,6 +125,14 @@ async function scan(target, guard) {
   // A02 Security Misconfiguration: headers and disclosure
   const csp = h['content-security-policy'] || '';
   if (!csp) add('A02', 'medium', 'Content-Security-Policy header missing', 'A CSP limits the damage of XSS and data injection.');
+  else {
+    if (/(^|;)\s*(script-src|default-src)\s[^;]*'unsafe-inline'/i.test(csp)) add('A02', 'medium', 'CSP allows unsafe-inline scripts', "'unsafe-inline' in script-src or default-src lets injected scripts run.");
+    if (/(^|;)\s*style-src\s[^;]*'unsafe-inline'/i.test(csp)) add('A02', 'low', 'CSP allows unsafe-inline styles', "Move styles to a stylesheet and remove 'unsafe-inline' from style-src.");
+    const broad = csp.split(';').map((d) => d.trim().split(/\s+/)).filter((p) => p.slice(1).some((v) => ['*', 'http:', 'https:'].includes(v))).map((p) => p[0]);
+    if (broad.length) add('A02', 'medium', 'CSP uses broad sources in: ' + broad.join(', '), 'Wildcards and whole-scheme sources (*, http:, https:) allow content from almost anywhere.');
+    const missing = ['frame-ancestors', 'form-action'].filter((d) => !new RegExp('(^|;)\\s*' + d + '\\s', 'i').test(csp));
+    if (missing.length) add('A02', 'low', 'CSP does not define: ' + missing.join(', '), 'These directives do not fall back to default-src, so leaving them out allows anything.');
+  }
   if (!h['x-frame-options'] && !/frame-ancestors/i.test(csp)) add('A02', 'medium', 'Clickjacking protection missing', 'Set X-Frame-Options or CSP frame-ancestors.');
   if (!/nosniff/i.test(h['x-content-type-options'] || '')) add('A02', 'low', 'X-Content-Type-Options missing', 'Set it to nosniff.');
   if (!h['referrer-policy']) add('A02', 'low', 'Referrer-Policy missing', 'Control how much URL information is sent to other sites.');
@@ -190,9 +199,13 @@ async function scan(target, guard) {
     const r = results[i];
     if (r && r.status === 200 && test(r.body || '', r)) add('A02', 'high', label, 'Reachable at ' + p);
   });
+  const nfBody = (results[i1 + 1] || {}).body || '';
+  const soft404 = results[i1 + 1] && results[i1 + 1].status === 200;
+  const looksLike404 = (r) => soft404 && Math.abs((r.body || '').length - nfBody.length) <= 0.15 * Math.max(1, nfBody.length);
+  if (soft404) add('A02', 'info', 'Site answers 200 for unknown pages', 'Path-based checks were compared against this baseline to avoid false alarms.');
   admins.forEach((p, i) => {
     const r = results[i0 + i];
-    if (r && r.status === 200) add('A01', 'medium', 'Admin interface reachable without login redirect', p + ' returned 200. Make sure it requires authentication.');
+    if (r && r.status === 200 && !looksLike404(r)) add('A01', 'medium', 'Admin interface reachable without login redirect', p + ' returned 200. Make sure it requires authentication.');
   });
   const [sec, nf, refl, sqli, bad, cors] = results.slice(i1);
   if (!sec || sec.status !== 200) add('A09', 'info', 'No security.txt found', 'Logging and alerting cannot be verified from outside. Review them manually (audit logs, alerting, incident process).');
